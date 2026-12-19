@@ -64,3 +64,4 @@ Python API reference
 .. automodapi:: lsst.ctrl.mpexec
    :no-main-docstr:
    :no-inheritance-diagram:
+   :skip: ExecutionStatus, MPGraphExecutorError, MPTimeoutError
