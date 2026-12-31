@@ -133,7 +133,7 @@ def cleanup(
     with Butler.from_config(butler_config) as butler:
         result = CleanupResult(butler_config)
         try:
-            to_keep = set(butler.registry.getCollectionChain(collection))
+            butler.registry.getCollectionChain(collection)
         except MissingCollectionError:
             result.failure = NoSuchCollectionFailure(collection)
             return result
@@ -142,7 +142,8 @@ def cleanup(
                 collection, butler.registry.getCollectionType(collection).name
             )
             return result
-        to_keep.add(collection)
+        # Members of nested chains are also members of this chain.
+        to_keep = set(butler.collections.query(collection, flatten_chains=True, include_chains=True))
         glob = collection + "*"
         to_consider = set(butler.registry.queryCollections(glob))
         to_remove = to_consider - to_keep

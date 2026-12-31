@@ -88,6 +88,20 @@ class CleanupCollectionTest(unittest.TestCase):
         with Butler.from_config(self.root) as butler:
             self.assertEqual(set(butler.registry.queryCollections()), {"in", "ingest/run"})
 
+    def test_nested_chain(self):
+        """Test that the members of a nested chain are kept."""
+        with Butler.from_config(self.root, writeable=True) as butler:
+            butler.collections.register("ingest/run2")
+            butler.collections.register("ingest/nested", CollectionType.CHAINED)
+            butler.collections.redefine_chain("ingest/nested", ["ingest/run"])
+            butler.collections.register("ing", CollectionType.CHAINED)
+            butler.collections.redefine_chain("ing", ["ingest/nested"])
+        result = self.runner.invoke(pipetask_cli, ["cleanup", "-b", self.root, "ing"], input="y")
+        self.assertEqual(result.exit_code, 0, clickResultMsg(result))
+        self.assertIn("Will remove:\n  runs: ingest/run2\n  others: ingest\n", result.output)
+        with Butler.from_config(self.root) as butler:
+            self.assertEqual(set(butler.collections.query("*")), {"ing", "ingest/nested", "ingest/run"})
+
     def test_failure(self):
         """Test that a failure does not leave datasets without files."""
         with Butler.from_config(self.root, writeable=True) as butler:
