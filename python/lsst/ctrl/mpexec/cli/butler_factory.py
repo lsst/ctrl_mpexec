@@ -508,25 +508,24 @@ class ButlerFactory:
             if replace_run:
                 replaced = chain_definition.pop(0)
                 if prune_replaced == "unstore":
-                    # Remove datasets from datastore
-                    with butler.transaction():
-                        # we want to remove regular outputs from this pipeline,
-                        # but keep initOutputs, configs, and versions.
-                        refs = [
-                            ref
-                            for ref in butler.registry.queryDatasets(..., collections=replaced)
-                            if (
-                                (producer := pipeline_graph.producer_of(ref.datasetType.name)) is not None
-                                and producer.key.node_type is NodeType.TASK  # i.e. not TASK_INIT
-                            )
-                        ]
-                        butler.pruneDatasets(refs, unstore=True, disassociate=False)
+                    # Remove datasets from datastore. The files can not be
+                    # restored by a rollback, so there is no transaction here.
+                    # We want to remove regular outputs from this pipeline,
+                    # but keep initOutputs, configs, and versions.
+                    refs = [
+                        ref
+                        for ref in butler.registry.queryDatasets(..., collections=replaced)
+                        if (
+                            (producer := pipeline_graph.producer_of(ref.datasetType.name)) is not None
+                            and producer.key.node_type is NodeType.TASK  # i.e. not TASK_INIT
+                        )
+                    ]
+                    butler.pruneDatasets(refs, unstore=True, disassociate=False)
                 elif prune_replaced == "purge":
                     # Erase entire collection and all datasets, need to remove
                     # collection from its chain collection first.
-                    with butler.transaction():
-                        butler.collections.redefine_chain(self.output.name, chain_definition)
-                        butler.removeRuns([replaced])
+                    butler.collections.redefine_chain(self.output.name, chain_definition)
+                    butler.removeRuns([replaced])
                 elif prune_replaced is not None:
                     raise NotImplementedError(f"Unsupported --prune-replaced option '{prune_replaced}'.")
             if not self.output.exists:

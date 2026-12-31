@@ -29,11 +29,13 @@
 
 import os
 import unittest
+import unittest.mock
 
 from lsst.ctrl.mpexec.cli.pipetask import cli as pipetask_cli
-from lsst.daf.butler import Butler
+from lsst.daf.butler import Butler, CollectionType
 from lsst.daf.butler.cli.butler import cli as butler_cli
 from lsst.daf.butler.cli.utils import LogCliRunner, clickResultMsg
+from lsst.daf.butler.registry.sql_registry import SqlRegistry
 from lsst.daf.butler.tests.utils import MetricTestRepo, makeTestTempDir, removeTestTempDir
 
 TESTDIR = os.path.abspath(os.path.dirname(__file__))
@@ -85,6 +87,25 @@ class CleanupCollectionTest(unittest.TestCase):
 
         with Butler.from_config(self.root) as butler:
             self.assertEqual(set(butler.registry.queryCollections()), {"in", "ingest/run"})
+
+    def test_failure(self):
+        """Test that a failure does not leave datasets without files."""
+        with Butler.from_config(self.root, writeable=True) as butler:
+            butler.collections.register("ing", CollectionType.CHAINED)
+        remove = SqlRegistry.removeCollection
+
+        def fail(registry, name):
+            if name == "ingest/run":
+                raise RuntimeError("Lost connection.")
+            remove(registry, name)
+
+        with unittest.mock.patch.object(SqlRegistry, "removeCollection", fail):
+            result = self.runner.invoke(pipetask_cli, ["cleanup", "-b", self.root, "ing"], input="y")
+        self.assertEqual(result.exit_code, 1, clickResultMsg(result))
+        with Butler.from_config(self.root) as butler:
+            self.assertIn("ingest/run", butler.collections.query("*"))
+            for ref in butler.query_all_datasets("ingest/run", limit=None):
+                self.assertTrue(butler.stored(ref), ref)
 
     def test_nonExistantCollection(self):
         """Test running cleanup on a collection that has never existed."""

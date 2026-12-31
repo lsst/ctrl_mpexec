@@ -95,9 +95,12 @@ class CleanupResult(ConfirmableResult):
         return msg
 
     def on_confirmation(self) -> None:
-        with Butler.from_config(self.butler_config, writeable=True) as butler, butler.transaction():
-            for collection in self.others_to_remove:
-                butler.registry.removeCollection(collection)
+        with Butler.from_config(self.butler_config, writeable=True) as butler:
+            with butler.transaction():
+                for collection in self.others_to_remove:
+                    butler.registry.removeCollection(collection)
+            # Files that this deletes can not be restored by a rollback, so it
+            # must not be called in a transaction.
             butler.removeRuns(self.runs_to_remove)
 
     @property
