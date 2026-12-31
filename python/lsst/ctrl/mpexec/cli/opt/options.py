@@ -230,8 +230,9 @@ qgraph_id_option = MWOptionDecorator(
     "--qgraph-id",
     help=unwrap(
         """Quantum graph identifier, if specified must match the
-        identifier of the graph loaded from a file. Ignored if graph
-        is not loaded from a file."""
+        identifier of the graph loaded from a '.qgraph' file. Ignored
+        for '.qg' files, by run-qbb, and if graph is not loaded from a
+        file."""
     ),
 )
 
