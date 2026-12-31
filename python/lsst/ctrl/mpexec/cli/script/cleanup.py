@@ -95,9 +95,12 @@ class CleanupResult(ConfirmableResult):
         return msg
 
     def on_confirmation(self) -> None:
-        with Butler.from_config(self.butler_config, writeable=True) as butler, butler.transaction():
-            for collection in self.others_to_remove:
-                butler.registry.removeCollection(collection)
+        with Butler.from_config(self.butler_config, writeable=True) as butler:
+            with butler.transaction():
+                for collection in self.others_to_remove:
+                    butler.registry.removeCollection(collection)
+            # Files that this deletes can not be restored by a rollback, so it
+            # must not be called in a transaction.
             butler.removeRuns(self.runs_to_remove)
 
     @property
@@ -130,7 +133,7 @@ def cleanup(
     with Butler.from_config(butler_config) as butler:
         result = CleanupResult(butler_config)
         try:
-            to_keep = set(butler.registry.getCollectionChain(collection))
+            butler.registry.getCollectionChain(collection)
         except MissingCollectionError:
             result.failure = NoSuchCollectionFailure(collection)
             return result
@@ -139,7 +142,8 @@ def cleanup(
                 collection, butler.registry.getCollectionType(collection).name
             )
             return result
-        to_keep.add(collection)
+        # Members of nested chains are also members of this chain.
+        to_keep = set(butler.collections.query(collection, flatten_chains=True, include_chains=True))
         glob = collection + "*"
         to_consider = set(butler.registry.queryCollections(glob))
         to_remove = to_consider - to_keep

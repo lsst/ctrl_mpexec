@@ -232,7 +232,9 @@ class RunTestCase(unittest.TestCase):
             # Execute with QBB.
             kwargs.update(output_run=output_run, qgraph=qg_file_1)
             script.pre_exec_init_qbb(**kwargs)
-            script.run_qbb(**kwargs)
+            with self.assertLogs("lsst.ctrl.mpexec", "WARNING") as cm:
+                script.run_qbb(**{**kwargs, "qgraph_id": "1234"})
+            self.assertIn("--qgraph-id is ignored", cm.output[0])
             # Transfer the datasets to the butler.
             n1 = transfer_from_graph(
                 qg_file_1,

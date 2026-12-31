@@ -156,9 +156,12 @@ class PurgeResult(ConfirmableResult):
         if self.failure:
             # This should not happen, it is a logic error.
             raise RuntimeError("Can not purge, there were errors preparing collections.")
-        with Butler.from_config(self.butler_config, writeable=True) as butler, butler.transaction():
-            for c in itertools.chain(self.others_to_remove, self.chains_to_remove):
-                butler.registry.removeCollection(c)
+        with Butler.from_config(self.butler_config, writeable=True) as butler:
+            with butler.transaction():
+                for c in itertools.chain(self.others_to_remove, self.chains_to_remove):
+                    butler.registry.removeCollection(c)
+            # Files that this deletes can not be restored by a rollback, so it
+            # must not be called in a transaction.
             butler.removeRuns(self.runs_to_remove)
 
     @property

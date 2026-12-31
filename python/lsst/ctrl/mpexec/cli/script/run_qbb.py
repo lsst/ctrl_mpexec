@@ -96,8 +96,7 @@ def run_qbb(
     config_search_path : `list` [`str`]
         Additional search paths for butler configuration.
     qgraph_id : `str` or `None`
-        Quantum graph identifier, if specified must match the identifier of the
-        graph loaded from a file. Ignored if graph is not loaded from a file.
+        Quantum graph identifier. Ignored, with a warning if it is not `None`.
     qgraph_node_id : `iterable` of `int`, or `None`
         Only load a specified set of nodes if graph is loaded from a file,
         nodes are identified by integer IDs.
@@ -147,6 +146,9 @@ def run_qbb(
 
     if not enable_implicit_threading:
         disable_implicit_threading()
+
+    if qgraph_id is not None:
+        _LOG.warning("--qgraph-id is ignored when executing quanta from a file.")
 
     # click passes empty tuple as default value for qgraph_node_id
     quantum_ids = (
